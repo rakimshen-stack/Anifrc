@@ -11,12 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 解压工程 zip
+      - name: 解压工程 zip（自动识别文件名）
         run: |
-          ls -lh AniFRC-src.zip
-          unzip -q -o AniFRC-src.zip
+          if [ -f AniFRC-src.zip ]; then
+            ZIP=AniFRC-src.zip
+          else
+            ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          fi
+          echo "使用压缩包: $ZIP"
+          unzip -q -o "$ZIP"
+          test -d AniFRC.xcodeproj || { echo "解压后缺少 AniFRC.xcodeproj"; exit 1; }
           ls
-          ls AniFRC.xcodeproj
 
       - name: Resolve Swift packages (mpvkit)
         run: |
