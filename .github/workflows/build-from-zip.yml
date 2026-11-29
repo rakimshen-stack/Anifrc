@@ -1,1 +1,51 @@
+name: Build AniFRC IPA (from zip)
 
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 180
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解压工程 zip
+        run: |
+          ls -lh AniFRC-src.zip
+          unzip -q -o AniFRC-src.zip
+          ls
+          ls AniFRC.xcodeproj
+
+      - name: Resolve Swift packages (mpvkit)
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project AniFRC.xcodeproj -scheme AniFRC
+
+      - name: Build Release (no signing)
+        run: |
+          xcodebuild \
+            -project AniFRC.xcodeproj \
+            -scheme AniFRC \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            -derivedDataPath build \
+            build
+
+      - name: Package unsigned ipa
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          echo "APP=$APP"
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          cd dist
+          zip -qry AniFRC-unsigned.ipa Payload
+          ls -lh AniFRC-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AniFRC-unsigned-ipa
+          path: dist/AniFRC-unsigned.ipa
+          retention-days: 7
